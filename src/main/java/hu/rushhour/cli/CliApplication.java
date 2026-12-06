@@ -18,28 +18,20 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Scanner;
 
-/**
- * Command-line interface providing a two-player Rush Hour board editor,
- * SQLite board loader/saver, and human-vs-machine gameplay loop.
- */
 public class CliApplication {
     private static final Logger log = LoggerFactory.getLogger(CliApplication.class);
 
-    /**
-     * Entry point of the command-line Rush Hour application.
-     *
-     * @param args optional path to an initial level file (.txt, .json, or .xml)
-     * @throws Exception if loading the initial level file fails
-     */
     public static void main(String[] args) throws Exception {
         BoardFactory factory = new BoardFactory();
         Board board = args.length > 0 ? factory.loadFromFile(Path.of(args[0])) : factory.createDefaultBoard();
         BoardRepository repository = new BoardRepository("jdbc:sqlite:rush_hour.db");
         MoveStrategy machineStrategy = new RandomMoveStrategy();
 
+        System.out.println("=== TWO-PLAYER RUSH HOUR ===");
+
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
-                System.out.println("\n=== TWO-PLAYER RUSH HOUR ===");
+                System.out.println("\nCurrent Phase: MENU");
                 System.out.println("1. Edit Board");
                 System.out.println("2. Play vs Machine");
                 System.out.println("3. Load Saved Board from SQL");
@@ -61,19 +53,10 @@ public class CliApplication {
         }
     }
 
-    /**
-     * Runs the interactive command-line board editor allowing vehicle addition,
-     * removal, and persistence to the SQL database.
-     *
-     * @param scanner    console input reader
-     * @param board      current board to edit
-     * @param repository SQL repository for saving boards
-     * @return updated board instance
-     */
     private static Board editBoard(Scanner scanner, Board board, BoardRepository repository) {
         Board editable = board.copy();
         while (true) {
-            System.out.println("\n--- BOARD EDITOR ---");
+            System.out.println("\nCurrent Phase: EDIT");
             System.out.println(editable.toGridString());
             System.out.println("Commands: add <id> <HERO_A|HERO_B|OBSTACLE> <H|V> <len> <colLetter> <rowNum> | remove <id> | save <name> | back");
             System.out.print("edit> ");
@@ -107,15 +90,8 @@ public class CliApplication {
         }
     }
 
-    /**
-     * Prompts the user to select and load a saved board from the SQL database.
-     *
-     * @param scanner    console input reader
-     * @param repository SQL repository
-     * @param current    fallback board if loading fails or is not found
-     * @return loaded board or current board
-     */
     private static Board loadFromDb(Scanner scanner, BoardRepository repository, Board current) {
+        System.out.println("\nCurrent Phase: LOAD");
         System.out.println("Saved boards: " + repository.listBoardNames());
         System.out.print("Enter board name: ");
         String name = scanner.nextLine().trim();
@@ -128,18 +104,11 @@ public class CliApplication {
         return current;
     }
 
-    /**
-     * Runs a full two-player game loop between the human player (first move) and
-     * the machine opponent until a winner is determined or the user quits.
-     *
-     * @param scanner         console input reader
-     * @param board           board copy used for the match
-     * @param machineStrategy strategy used to select the machine's move
-     */
     private static void playGame(Scanner scanner, Board board, MoveStrategy machineStrategy) {
         GameEngine engine = new GameEngine(board);
         while (!engine.isGameOver()) {
-            System.out.println("\n" + engine.getBoard().toGridString());
+            System.out.println("\nCurrent Phase: PLAY");
+            System.out.println(engine.getBoard().toGridString());
             if (engine.getCurrentTurn() == Player.HUMAN) {
                 System.out.println("Human turn. Enter move: <vehicleId> <deltaCol> <deltaRow> (or 'quit')");
                 System.out.print("move> ");
