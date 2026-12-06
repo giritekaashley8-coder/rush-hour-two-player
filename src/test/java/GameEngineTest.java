@@ -24,12 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests JUnit 5 pour la logique du jeu Rush Hour 2 joueurs, l'editeur, l'IA et la base SQL.
+ * JUnit 5 tests for two-player Rush Hour game logic, board editing, AI moves, and SQLite persistence.
  */
 class GameEngineTest {
 
     /**
-     * Verifie que l'humain joue en premier et peut deplacer n'importe quel vehicule sur son axe.
+     * Verifies that the human player starts first and can slide any vehicle along its axis.
      */
     @Test
     void humanAlwaysStartsFirstAndCanSlideAnyVehicleAlongFixedAxis() {
@@ -48,7 +48,7 @@ class GameEngineTest {
     }
 
     /**
-     * Verifie les glissades longues et le blocage en cas d'obstacle, rotation ou sortie de grille.
+     * Verifies long slides when clear and rejection when blocked, rotated, or out of bounds.
      */
     @Test
     void longSlideSucceedsWhenClearAndFailsWhenBlockedOrOutOfBounds() {
@@ -68,7 +68,7 @@ class GameEngineTest {
     }
 
     /**
-     * Verifie les conditions de victoire separees pour Hero A (Humain) et Hero B (Machine).
+     * Verifies separate exit conditions for Hero A and Hero B and locks moves after game over.
      */
     @Test
     void independentExitConditionsDeclareWinnerAndLockFurtherMoves() {
@@ -91,7 +91,7 @@ class GameEngineTest {
     }
 
     /**
-     * Verifie qu'on ne peut pas ajouter un vehicule qui chevauche un autre ou sort du plateau.
+     * Verifies that overlapping and out-of-bounds vehicles are rejected by the board.
      */
     @Test
     void boardRejectsOverlappingAndOutOfBoundsVehicles() {
@@ -105,10 +105,39 @@ class GameEngineTest {
     }
 
     /**
-     * Verifie que la strategie aleatoire choisit bien un coup parmi les coups valides.
+     * Verifies duplicate vehicle IDs are rejected and removing a vehicle frees occupied cells.
      */
     @Test
-    void randomMoveStrategySelectsFromAllValidMoves() {
+    void boardRejectsDuplicateIdsAndFreesCellsOnRemoval() {
+        Board board = new Board(6, 12, 1, 11, 4, 0);
+        board.addVehicle(new Vehicle("V1", VehicleType.OBSTACLE, Orientation.VERTICAL, 2, 1, 3));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> board.addVehicle(new Vehicle("V1", VehicleType.OBSTACLE, Orientation.VERTICAL, 2, 3, 5)));
+
+        board.removeVehicle("V1");
+        assertTrue(board.findVehicle("V1").isEmpty());
+        board.addVehicle(new Vehicle("H1", VehicleType.OBSTACLE, Orientation.HORIZONTAL, 2, 1, 3));
+        assertTrue(board.findVehicle("H1").isPresent());
+    }
+
+    /**
+     * Verifies invalid move deltas, blank vehicle IDs, and invalid vehicle lengths are rejected.
+     */
+    @Test
+    void moveAndVehicleRejectInvalidArguments() {
+        assertThrows(IllegalArgumentException.class, () -> new Move("HA", 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Move("HA", 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> new Move(" ", 0, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Vehicle("V1", VehicleType.OBSTACLE, Orientation.HORIZONTAL, 1, 0, 0));
+    }
+
+    /**
+     * Verifies that the random strategy picks a move from all valid moves and returns empty when blocked.
+     */
+    @Test
+    void randomMoveStrategySelectsFromAllValidMovesAndHandlesDeadlock() {
         Board board = new Board(4, 6, 0, 5, 3, 0);
         board.addVehicle(new Vehicle("HA", VehicleType.HERO_A, Orientation.HORIZONTAL, 2, 1, 1));
         GameEngine engine = new GameEngine(board);
@@ -120,31 +149,53 @@ class GameEngineTest {
         Optional<Move> chosen = strategy.chooseMove(engine);
         assertTrue(chosen.isPresent());
         assertTrue(validMoves.contains(chosen.get()));
+
+        Board boxedBoard = new Board(2, 2, 0, 1, 1, 0);
+        boxedBoard.addVehicle(new Vehicle("H1", VehicleType.OBSTACLE, Orientation.HORIZONTAL, 2, 0, 0));
+        boxedBoard.addVehicle(new Vehicle("H2", VehicleType.OBSTACLE, Orientation.HORIZONTAL, 2, 1, 0));
+        GameEngine boxedEngine = new GameEngine(boxedBoard);
+        assertTrue(boxedEngine.generateValidMoves().isEmpty());
+        assertTrue(strategy.chooseMove(boxedEngine).isEmpty());
     }
 
     /**
-     * Verifie le plateau par defaut quand le fichier est absent et la sauvegarde/chargement SQLite.
+     * Verifies level file fallback when missing.
      *
-     * @param tempDir dossier temporaire cree par JUnit pour la base de test
-     * @throws Exception en cas d'erreur d'entree/sortie
+     * @throws Exception if loading the level file fails unexpectedly
      */
     @Test
-    void factoryFallbackAndSqlRepositorySaveAndLoadWork(@TempDir Path tempDir) throws Exception {
+    void factoryFallsBackToDefaultWhenFileIsMissing() throws Exception {
         BoardFactory factory = new BoardFactory();
         Board defaultBoard = factory.loadFromFile(Path.of("non_existent_level_file.json"));
         assertEquals(6, defaultBoard.getRows());
         assertEquals(12, defaultBoard.getCols());
+    }
 
+    /**
+     * Verifies saving, overwriting, listing, and loading boards in SQLite.
+     *
+     * @param tempDir temporary directory created by JUnit for the SQLite database
+     */
+    @Test
+    void sqlRepositorySavesOverwritesAndLoadsBoards(@TempDir Path tempDir) {
         Path dbFile = tempDir.resolve("test_boards.db");
         BoardRepository repository = new BoardRepository("jdbc:sqlite:" + dbFile.toAbsolutePath());
-        Board edited = new Board(6, 12, 1, 11, 4, 0);
-        edited.addVehicle(new Vehicle("HA", VehicleType.HERO_A, Orientation.HORIZONTAL, 2, 1, 4));
-        repository.saveBoard("edited_stage", edited);
 
+        Board first = new Board(6, 12, 1, 11, 4, 0);
+        first.addVehicle(new Vehicle("HA", VehicleType.HERO_A, Orientation.HORIZONTAL, 2, 1, 4));
+        repository.saveBoard("edited_stage", first);
+
+        Board overwritten = new Board(6, 12, 1, 11, 4, 0);
+        overwritten.addVehicle(new Vehicle("HA", VehicleType.HERO_A, Orientation.HORIZONTAL, 2, 1, 7));
+        repository.saveBoard("edited_stage", overwritten);
+
+        assertEquals(1, repository.listBoardNames().size());
         assertTrue(repository.listBoardNames().contains("edited_stage"));
+        assertTrue(repository.loadBoard("missing_stage").isEmpty());
+
         Optional<Board> reloaded = repository.loadBoard("edited_stage");
         assertTrue(reloaded.isPresent());
-        assertEquals(4, reloaded.get().findVehicle("HA").orElseThrow().getCol());
+        assertEquals(7, reloaded.get().findVehicle("HA").orElseThrow().getCol());
         assertTrue(Files.exists(dbFile));
     }
 }

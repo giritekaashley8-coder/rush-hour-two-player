@@ -18,9 +18,19 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Scanner;
 
+/**
+ * Command-line interface for editing boards, persisting configurations in SQLite,
+ * and playing two-player Rush Hour against the machine opponent.
+ */
 public class CliApplication {
     private static final Logger log = LoggerFactory.getLogger(CliApplication.class);
 
+    /**
+     * Entry point launching the interactive menu loop and wiring core dependencies.
+     *
+     * @param args optional command-line arguments; {@code args[0]} may point to a level file
+     * @throws Exception if loading the initial level file fails
+     */
     public static void main(String[] args) throws Exception {
         BoardFactory factory = new BoardFactory();
         Board board = args.length > 0 ? factory.loadFromFile(Path.of(args[0])) : factory.createDefaultBoard();
@@ -53,6 +63,14 @@ public class CliApplication {
         }
     }
 
+    /**
+     * Runs the interactive board editor loop allowing vehicle addition, removal, and SQL saving.
+     *
+     * @param scanner    console input reader
+     * @param board      starting board configuration
+     * @param repository SQL repository used to persist named boards
+     * @return edited board copy when returning to the main menu
+     */
     private static Board editBoard(Scanner scanner, Board board, BoardRepository repository) {
         Board editable = board.copy();
         while (true) {
@@ -90,6 +108,14 @@ public class CliApplication {
         }
     }
 
+    /**
+     * Lists saved SQL boards and loads a selected configuration into active memory.
+     *
+     * @param scanner    console input reader
+     * @param repository SQL repository containing saved boards
+     * @param current    currently active board kept if loading fails or is not found
+     * @return loaded board if found, otherwise {@code current}
+     */
     private static Board loadFromDb(Scanner scanner, BoardRepository repository, Board current) {
         System.out.println("\nCurrent Phase: LOAD");
         System.out.println("Saved boards: " + repository.listBoardNames());
@@ -104,6 +130,13 @@ public class CliApplication {
         return current;
     }
 
+    /**
+     * Runs a turn-based match alternating between the human player and the machine strategy.
+     *
+     * @param scanner         console input reader
+     * @param board           initial board state for the match
+     * @param machineStrategy strategy used to choose moves for {@link Player#MACHINE}
+     */
     private static void playGame(Scanner scanner, Board board, MoveStrategy machineStrategy) {
         GameEngine engine = new GameEngine(board);
         while (!engine.isGameOver()) {

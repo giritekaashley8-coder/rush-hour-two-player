@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Represents the two-player Rush Hour rectangular grid, placed vehicles, and exit coordinates.
+ */
 public class Board {
     private final int rows;
     private final int cols;
@@ -16,6 +19,16 @@ public class Board {
     private final int exitColB;
     private final Map<String, Vehicle> vehicles = new LinkedHashMap<>();
 
+    /**
+     * Creates a new board with the specified dimensions and hero exit coordinates.
+     *
+     * @param rows     number of rows on the grid
+     * @param cols     number of columns on the grid
+     * @param exitRowA 0-based exit row for Hero Car A
+     * @param exitColA 0-based exit column for Hero Car A
+     * @param exitRowB 0-based exit row for Hero Car B
+     * @param exitColB 0-based exit column for Hero Car B
+     */
     public Board(int rows, int cols, int exitRowA, int exitColA, int exitRowB, int exitColB) {
         if (rows <= 0 || cols <= 0) {
             throw new IllegalArgumentException("Board dimensions must be positive");
@@ -28,34 +41,76 @@ public class Board {
         this.exitColB = exitColB;
     }
 
+    /**
+     * Returns the number of rows on this board.
+     *
+     * @return row count
+     */
     public int getRows() {
         return rows;
     }
 
+    /**
+     * Returns the number of columns on this board.
+     *
+     * @return column count
+     */
     public int getCols() {
         return cols;
     }
 
+    /**
+     * Returns the 0-based exit row index for Hero Car A.
+     *
+     * @return exit row for A
+     */
     public int getExitRowA() {
         return exitRowA;
     }
 
+    /**
+     * Returns the 0-based exit column index for Hero Car A.
+     *
+     * @return exit column for A
+     */
     public int getExitColA() {
         return exitColA;
     }
 
+    /**
+     * Returns the 0-based exit row index for Hero Car B.
+     *
+     * @return exit row for B
+     */
     public int getExitRowB() {
         return exitRowB;
     }
 
+    /**
+     * Returns the 0-based exit column index for Hero Car B.
+     *
+     * @return exit column for B
+     */
     public int getExitColB() {
         return exitColB;
     }
 
+    /**
+     * Checks whether a cell lies inside the grid boundaries.
+     *
+     * @param r 0-based row index
+     * @param c 0-based column index
+     * @return {@code true} if (r, c) is within bounds
+     */
     public boolean isWithinBounds(int r, int c) {
         return r >= 0 && r < rows && c >= 0 && c < cols;
     }
 
+    /**
+     * Validates and adds a vehicle to the board.
+     *
+     * @param vehicle vehicle to add
+     */
     public void addVehicle(Vehicle vehicle) {
         if (vehicles.containsKey(vehicle.getId())) {
             throw new IllegalArgumentException("Duplicate vehicle id: " + vehicle.getId());
@@ -64,22 +119,52 @@ public class Board {
         vehicles.put(vehicle.getId(), vehicle);
     }
 
+    /**
+     * Removes a vehicle from the board by its identifier.
+     *
+     * @param vehicleId identifier of the vehicle to remove
+     */
     public void removeVehicle(String vehicleId) {
         vehicles.remove(vehicleId);
     }
 
+    /**
+     * Finds a vehicle on the board by its identifier.
+     *
+     * @param vehicleId vehicle identifier
+     * @return an {@link Optional} containing the vehicle if present
+     */
     public Optional<Vehicle> findVehicle(String vehicleId) {
         return Optional.ofNullable(vehicles.get(vehicleId));
     }
 
+    /**
+     * Returns an unmodifiable snapshot list of all vehicles currently on the board.
+     *
+     * @return list of vehicles
+     */
     public List<Vehicle> getVehicles() {
         return Collections.unmodifiableList(new ArrayList<>(vehicles.values()));
     }
 
+    /**
+     * Returns the first vehicle matching the requested hero type.
+     *
+     * @param type hero vehicle type to look up
+     * @return an {@link Optional} containing the hero vehicle if present
+     */
     public Optional<Vehicle> getHeroCar(VehicleType type) {
         return vehicles.values().stream().filter(v -> v.getType() == type).findFirst();
     }
 
+    /**
+     * Verifies that placing a vehicle at the target anchor cell stays in bounds and does not overlap other vehicles.
+     *
+     * @param candidate candidate vehicle
+     * @param targetRow target 0-based row index
+     * @param targetCol target 0-based column index
+     * @param ignoreId  optional vehicle id to ignore during collision checks
+     */
     public void validatePlacement(Vehicle candidate, int targetRow, int targetCol, String ignoreId) {
         if (candidate.getOrientation() == Orientation.HORIZONTAL) {
             if (targetRow < 0 || targetRow >= rows || targetCol < 0 || targetCol + candidate.getLength() > cols) {
@@ -104,6 +189,14 @@ public class Board {
         }
     }
 
+    /**
+     * Returns the vehicle occupying cell (r, c), or {@code null} if the cell is free.
+     *
+     * @param r        0-based row index
+     * @param c        0-based column index
+     * @param ignoreId optional vehicle id to skip
+     * @return occupying vehicle or {@code null}
+     */
     public Vehicle occupantAt(int r, int c, String ignoreId) {
         for (Vehicle v : vehicles.values()) {
             if (ignoreId != null && ignoreId.equals(v.getId())) {
@@ -116,6 +209,12 @@ public class Board {
         return null;
     }
 
+    /**
+     * Checks whether the specified hero car has reached its designated exit position.
+     *
+     * @param heroType hero vehicle type (HERO_A or HERO_B)
+     * @return {@code true} if the hero car is at its exit
+     */
     public boolean isHeroAtExit(VehicleType heroType) {
         Optional<Vehicle> heroOpt = getHeroCar(heroType);
         if (heroOpt.isEmpty()) {
@@ -132,6 +231,11 @@ public class Board {
                 && hero.getCol() == exitColB;
     }
 
+    /**
+     * Creates a deep copy of this board and all its vehicles.
+     *
+     * @return cloned board instance
+     */
     public Board copy() {
         Board copy = new Board(rows, cols, exitRowA, exitColA, exitRowB, exitColB);
         for (Vehicle v : vehicles.values()) {
@@ -140,6 +244,11 @@ public class Board {
         return copy;
     }
 
+    /**
+     * Renders the board as a human-readable ASCII grid with row/column headers and exit markers.
+     *
+     * @return formatted grid string
+     */
     public String toGridString() {
         String[][] grid = new String[rows][cols];
         for (int r = 0; r < rows; r++) {
@@ -195,6 +304,12 @@ public class Board {
         return sb.toString();
     }
 
+    /**
+     * Resolves the display character for a vehicle on the ASCII grid.
+     *
+     * @param v vehicle to display
+     * @return single display symbol
+     */
     private String toDisplaySymbol(Vehicle v) {
         if (v.getType() == VehicleType.HERO_A) {
             return "A";
